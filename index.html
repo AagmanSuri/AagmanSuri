@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>aagman.agent — Aagman Suri</title>
+<meta name="description" content="Aagman Suri — developer. An agentic portfolio: type commands, watch the agent think, see what I feel, what I want, and what I can do." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0a0e13;
+    --panel: #0e141b;
+    --border: #1c2733;
+    --text: #c9d6e2;
+    --dim: #5c6f82;
+    --accent: #34d399;
+    --accent-dim: #34d39922;
+    --cyan: #22d3ee;
+    --amber: #fbbf24;
+    --violet: #a78bfa;
+    --rose: #fb7185;
+    --font: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.7;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -20%, #34d39912, transparent),
+      radial-gradient(ellipse 60% 40% at 90% 110%, #22d3ee0d, transparent);
+  }
+  ::selection { background: var(--accent); color: #06251a; }
+
+  /* subtle scanlines */
+  body::after {
+    content: "";
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent 0 2px, #00000014 2px 4px);
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 140px; }
+
+  /* ── window chrome ── */
+  .titlebar {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 12px 12px 0 0;
+    padding: 12px 16px;
+    position: sticky; top: 0; z-index: 50;
+    backdrop-filter: blur(8px);
+  }
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .dot.r { background: #ff5f57; } .dot.y { background: #febc2e; } .dot.g { background: #28c840; }
+  .titlebar .title { margin-left: 10px; color: var(--dim); font-size: 12px; }
+  .titlebar .status {
+    margin-left: auto; font-size: 11px; color: var(--accent);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .pulse {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 #34d39966; }
+    50% { box-shadow: 0 0 0 6px transparent; }
+  }
+
+  .term {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 0 0 12px 12px;
+    padding: 24px 20px 20px;
+    min-height: 60vh;
+  }
+
+  /* ── terminal lines ── */
+  .line { white-space: pre-wrap; word-break: break-word; }
+  .sys { color: var(--dim); font-size: 12.5px; }
+  .prompt-line { margin-top: 18px; }
+  .ps1 { color: var(--accent); font-weight: 700; }
+  .ps1 .path { color: var(--cyan); }
+  .cmd { color: var(--text); font-weight: 500; }
+
+  .thinking {
+    color: var(--dim);
+    font-style: italic;
+    font-size: 12.5px;
+    border-left: 2px solid var(--border);
+    padding-left: 12px;
+    margin: 8px 0 8px 2px;
+  }
+  .thinking::before { content: "✳ thinking… "; color: var(--violet); font-style: normal; }
+
+  .tool {
+    display: inline-block;
+    margin: 6px 0 2px;
+    font-size: 12px;
+    color: var(--amber);
+  }
+  .tool::before { content: "⏺ "; }
+  .tool .t-args { color: var(--dim); }
+
+  .out {
+    background: #0a1017;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin: 8px 0 4px;
+    animation: fadein .4s ease;
+  }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  .out h2 { font-size: 13px; color: var(--accent); text-transform: uppercase; letter-spacing: .12em; margin-bottom: 10px; }
+  .out h2::before { content: "▸ "; }
+  .out p { margin-bottom: 8px; }
+  .out p:last-child { margin-bottom: 0; }
+  .k { color: var(--cyan); }
+  .v { color: var(--text); }
+  .hl { color: var(--accent); }
+  .comment { color: var(--dim); }
+  .str { color: var(--amber); }
+
+  .kv { display: grid; grid-template-columns: 130px 1fr; gap: 2px 14px; }
+  @media (max-width: 560px) { .kv { grid-template-columns: 1fr; } .kv .k { margin-top: 6px; } }
+
+  /* capability bars */
+  .cap { display: grid; grid-template-columns: 150px 1fr 44px; gap: 10px; align-items: center; margin: 4px 0; }
+  @media (max-width: 560px) { .cap { grid-template-columns: 110px 1fr 40px; } }
+  .bar { height: 8px; background: #16202b; border-radius: 4px; overflow: hidden; }
+  .bar i {
+    display: block; height: 100%; border-radius: 4px;
+    background: linear-gradient(90deg, var(--accent), var(--cyan));
+    width: 0; transition: width 1.2s cubic-bezier(.2,.8,.2,1);
+  }
+  .cap .pct { color: var(--dim); font-size: 12px; text-align: right; }
+
+  /* projects */
+  .proj {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin: 10px 0;
+    transition: border-color .2s, background .2s;
+    display: block; text-decoration: none; color: inherit;
+  }
+  .proj:hover { border-color: var(--accent); background: var(--accent-dim); }
+  .proj .p-name { color: var(--accent); font-weight: 700; }
+  .proj .p-lang { float: right; font-size: 11px; color: var(--dim); border: 1px solid var(--border); border-radius: 99px; padding: 1px 9px; }
+  .proj .p-desc { color: var(--text); font-size: 13px; margin-top: 4px; }
+  .proj .p-status { font-size: 11.5px; color: var(--dim); margin-top: 6px; }
+  .proj .p-status .ok { color: var(--accent); }
+
+  /* goal checklist */
+  .todo { list-style: none; }
+  .todo li { padding: 3px 0; }
+  .todo .done::before { content: "[✓] "; color: var(--accent); }
+  .todo .doing::before { content: "[▶] "; color: var(--amber); }
+  .todo .queued::before { content: "[ ] "; color: var(--dim); }
+  .todo .doing { color: var(--text); }
+  .todo .queued { color: var(--dim); }
+
+  /* contact links */
+  .links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+  .links a {
+    color: var(--cyan); text-decoration: none;
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 14px; font-size: 13px;
+    transition: all .2s;
+  }
+  .links a:hover { border-color: var(--cyan); background: #22d3ee14; transform: translateY(-2px); }
+
+  /* quick command chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+  .chip {
+    font-family: var(--font); font-size: 12px;
+    color: var(--accent); background: transparent;
+    border: 1px solid var(--border); border-radius: 99px;
+    padding: 5px 13px; cursor: pointer;
+    transition: all .2s;
+  }
+  .chip:hover { border-color: var(--accent); background: var(--accent-dim); }
+
+  /* input row */
+  .input-row {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: #0a0e13ee; backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border);
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+    z-index: 100;
+  }
+  .input-inner { max-width: 860px; margin: 0 auto; display: flex; align-items: center; gap: 10px; }
+  .input-inner .ps1 { flex-shrink: 0; }
+  #cmdline {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: var(--text); font-family: var(--font); font-size: 14px;
+    caret-color: var(--accent);
+  }
+  .hint { max-width: 860px; margin: 6px auto 0; font-size: 11px; color: var(--dim); }
+  .hint b { color: var(--accent); font-weight: 500; }
+
+  .cursor { display: inline-block; width: 8px; height: 15px; background: var(--accent); vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .err { color: var(--rose); }
+
+  footer { text-align: center; color: var(--dim); font-size: 11px; margin-top: 28px; }
+  footer a { color: var(--dim); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+    <span class="title">aagman@agent: ~/portfolio — v2.0</span>
+    <span class="status"><span class="pulse"></span> agent online</span>
+  </div>
+  <div class="term" id="term"></div>
+  <footer>© <span id="yr"></span> Aagman Suri · handcrafted, no framework · <a href="https://github.com/AagmanSuri/AagmanSuri" target="_blank" rel="noopener">view source</a></footer>
+</div>
+
+<div class="input-row">
+  <div class="input-inner">
+    <span class="ps1">aagman<span class="path">@agent</span> ❯</span>
+    <input id="cmdline" type="text" autocomplete="off" spellcheck="false" placeholder="type a command… (try: help)" aria-label="terminal command input" />
+  </div>
+  <div class="hint">commands: <b>whoami</b> · <b>feelings</b> · <b>goals</b> · <b>capabilities</b> · <b>projects</b> · <b>contact</b> · <b>help</b> · <b>clear</b></div>
+</div>
+
+<script>
+(function () {
+  const term = document.getElementById("term");
+  const input = document.getElementById("cmdline");
+  document.getElementById("yr").textContent = new Date().getFullYear();
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  function el(cls, html) {
+    const d = document.createElement("div");
+    d.className = cls;
+    d.innerHTML = html;
+    term.appendChild(d);
+    return d;
+  }
+  function scrollEnd() {
+    window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+  }
+
+  async function typeLine(node, text, speed = 18) {
+    for (let i = 0; i < text.length; i++) {
+      node.textContent += text[i];
+      if (i % 3 === 0) scrollEnd();
+      await sleep(speed);
+    }
+  }
+
+  async function printPrompt(cmd, instant = false) {
+    const line = el("line prompt-line", '<span class="ps1">aagman<span class="path">@agent</span> ❯ </span>');
+    const c = document.createElement("span");
+    c.className = "cmd";
+    line.appendChild(c);
+    if (instant) { c.textContent = cmd; }
+    else { await typeLine(c, cmd, 34); }
+    scrollEnd();
+  }
+
+  async function think(text) {
+    const t = el("thinking", "");
+    await typeLine(t, text, 8);
+    scrollEnd();
+  }
+
+  function tool(name, args) {
+    el("tool", esc(name) + '<span class="t-args">(' + esc(args) + ")</span>");
+    scrollEnd();
+  }
+
+  function out(html) {
+    el("out", html);
+    scrollEnd();
+  }
+
+  /* ─────────── content ─────────── */
+
+  const CMDS = {
+
+    async whoami() {
+      await think("query: who is this human? loading identity module…");
+      tool("agent.identity.load", "source=core_memory");
+      out(`<h2>identity</h2>
+<div class="kv">
+  <span class="k">name</span><span class="v hl">Aagman Suri</span>
+  <span class="k">class</span><span class="v">Developer <span class="comment">// full-stack leaning, web native</span></span>
+  <span class="k">base</span><span class="v">India 🇮🇳</span>
+  <span class="k">mode</span><span class="v">🎯 focusing</span>
+  <span class="k">runtime</span><span class="v">curiosity-driven, ships side projects, learns by building</span>
+  <span class="k">github</span><span class="v"><a class="hl" style="text-decoration:none" href="https://github.com/AagmanSuri" target="_blank" rel="noopener">github.com/AagmanSuri</a> <span class="comment">// 80+ repos and counting</span></span>
+</div>`);
+    },
+
+    async feelings() {
+      await think("reading internal state… humans call this one 'vibes'. parsing…");
+      tool("agent.state.read", "channel=feelings, depth=honest");
+      out(`<h2>what I feel like</h2>
+<p><span class="k">$ cat</span> <span class="str">~/state/feelings.log</span></p>
+<p>› <span class="hl">Restless-in-a-good-way.</span> The kind of restless where every new tool, framework, or weird API makes me want to open an editor at 1 AM.</p>
+<p>› I feel like the web is my playground — give me a blank <span class="str">index.html</span> and a problem, and I'm happy.</p>
+<p>› Right now I'm in <span class="hl">build mode</span>: less talking, more shipping. Small projects, fast feedback, compounding skills.</p>
+<p class="comment">// state is append-only. yesterday's doubts are just logs now.</p>`);
+    },
+
+    async goals() {
+      await think("fetching objectives… sorting by ambition ÷ realism…");
+      tool("agent.goals.list", "horizon=now→next");
+      out(`<h2>what I want</h2>
+<ul class="todo">
+  <li class="done">Learn by shipping — turn ideas into deployed, clickable things</li>
+  <li class="done">Build full products end-to-end (frontend + backend + deploy)</li>
+  <li class="doing">Go deeper into modern JavaScript & the ecosystem around it</li>
+  <li class="doing">Contribute to projects bigger than myself — open source & real teams</li>
+  <li class="queued">Build AI-powered / agentic apps <span class="comment">// this page is step zero</span></li>
+  <li class="queued">Work with people who care about craft — and level up fast alongside them</li>
+</ul>
+<p class="comment" style="margin-top:10px">// TL;DR: I want hard problems, good teammates, and a fast feedback loop.</p>`);
+    },
+
+    async capabilities() {
+      await think("enumerating tools available to this agent… benchmarking confidence…");
+      tool("agent.capabilities.scan", "include=languages,frameworks,traits");
+      out(`<h2>what I can do</h2>
+<div class="cap"><span class="k">JavaScript</span><div class="bar"><i data-w="90"></i></div><span class="pct">core</span></div>
+<div class="cap"><span class="k">HTML / CSS</span><div class="bar"><i data-w="92"></i></div><span class="pct">core</span></div>
+<div class="cap"><span class="k">Node.js</span><div class="bar"><i data-w="75"></i></div><span class="pct">solid</span></div>
+<div class="cap"><span class="k">REST APIs</span><div class="bar"><i data-w="78"></i></div><span class="pct">solid</span></div>
+<div class="cap"><span class="k">Git / GitHub</span><div class="bar"><i data-w="85"></i></div><span class="pct">daily</span></div>
+<div class="cap"><span class="k">UI building</span><div class="bar"><i data-w="82"></i></div><span class="pct">strong</span></div>
+<p style="margin-top:12px"><span class="k">soft.modules</span> = [<span class="str">"fast learner"</span>, <span class="str">"self-starter"</span>, <span class="str">"detail-oriented"</span>, <span class="str">"ships things"</span>]</p>
+<p class="comment">// bars are self-reported confidence, not ego. verify via \`projects\`.</p>`);
+      // animate bars after paint
+      requestAnimationFrame(() => {
+        term.querySelectorAll(".bar i").forEach((b) => { b.style.width = b.dataset.w + "%"; });
+      });
+    },
+
+    async projects() {
+      await think("pulling pinned repos from long-term memory… ranking by pride…");
+      tool("agent.projects.fetch", "source=github, filter=pinned");
+      const P = [
+        ["Pawtastic", "JavaScript", "A full pet-care web app — frontend + its own backend service. Built end-to-end.", "https://github.com/AagmanSuri/Pawtastic"],
+        ["Banking-System", "JavaScript", "Money-transfer web app: accounts, transactions, and the logic that keeps them honest.", "https://github.com/AagmanSuri/Banking-System"],
+        ["CollegeSaviour", "HTML/JS", "Platform for students & teachers — logins, file sharing, timetables. Campus life, organised.", "https://github.com/AagmanSuri/CollegeSaviour"],
+        ["Technoracy-UI", "HTML/CSS", "UI build for Technoracy — layout, polish, and pixel discipline.", "https://github.com/AagmanSuri/Technoracy-UI"],
+        ["Minion-speak", "HTML/JS", "English → Minion translator. Because not every project needs to be serious. Bello!", "https://github.com/AagmanSuri/Minion-speak"],
+      ];
+      out(`<h2>shipped artifacts</h2>` + P.map(([n, l, d, u]) =>
+        `<a class="proj" href="${u}" target="_blank" rel="noopener">
+          <span class="p-lang">${l}</span><span class="p-name">${n}</span>
+          <div class="p-desc">${d}</div>
+          <div class="p-status"><span class="ok">✓ shipped</span> · click to open repo →</div>
+        </a>`).join("") +
+        `<p class="comment" style="margin-top:8px">// full archive: <a class="hl" style="text-decoration:none" href="https://github.com/AagmanSuri?tab=repositories" target="_blank" rel="noopener">github.com/AagmanSuri → repositories</a></p>`);
+    },
+
+    async contact() {
+      await think("human wants to connect. opening every channel I have…");
+      tool("agent.comms.open", "channels=all, latency=low");
+      out(`<h2>open a channel</h2>
+<p>I reply fastest when the message starts with an interesting problem.</p>
+<div class="links">
+  <a href="mailto:aagmansuri96@gmail.com">✉ email</a>
+  <a href="https://github.com/AagmanSuri" target="_blank" rel="noopener">⌥ github</a>
+  <a href="https://www.linkedin.com/in/aagman-suri-631b29190/" target="_blank" rel="noopener">in linkedin</a>
+  <a href="https://twitter.com/aagman_suri" target="_blank" rel="noopener">𝕏 twitter</a>
+  <a href="https://t.me/AagmanSuri" target="_blank" rel="noopener">➤ telegram</a>
+</div>`);
+    },
+
+    async help() {
+      out(`<h2>available commands</h2>
+<div class="kv">
+  <span class="k">whoami</span><span class="v">identity — who is Aagman</span>
+  <span class="k">feelings</span><span class="v">what I feel like right now</span>
+  <span class="k">goals</span><span class="v">what I want — the roadmap</span>
+  <span class="k">capabilities</span><span class="v">what I can do — skills & tools</span>
+  <span class="k">projects</span><span class="v">shipped artifacts, with receipts</span>
+  <span class="k">contact</span><span class="v">open a channel & say hi</span>
+  <span class="k">sudo hire</span><span class="v comment">try it 😉</span>
+  <span class="k">clear</span><span class="v">wipe the terminal</span>
+</div>`);
+    },
+
+    async clear() {
+      term.innerHTML = "";
+      el("line sys", "terminal cleared. agent still online.");
+    },
+
+    async "sudo hire"() {
+      await think("permission check… granted. you clearly have good taste.");
+      tool("agent.hire.init", "candidate=AagmanSuri, enthusiasm=max");
+      out(`<h2>hire sequence initiated</h2>
+<p><span class="hl">Excellent decision.</span> Executing next step…</p>
+<p>→ <a class="hl" href="mailto:aagmansuri96@gmail.com?subject=Let's%20build%20something&body=Hi%20Aagman%2C%20saw%20your%20agent...">send the email</a> — subject line's already written for you.</p>`);
+    },
+  };
+  CMDS.skills = CMDS.capabilities;
+  CMDS.hire = CMDS["sudo hire"];
+
+  function chips() {
+    const c = el("chips", "");
+    ["whoami", "feelings", "goals", "capabilities", "projects", "contact"].forEach((name) => {
+      const b = document.createElement("button");
+      b.className = "chip";
+      b.textContent = "❯ " + name;
+      b.onclick = () => run(name, true);
+      c.appendChild(b);
+    });
+    scrollEnd();
+  }
+
+  let busy = false;
+  async function run(cmd, typed = true) {
+    if (busy) return;
+    const key = cmd.trim().toLowerCase();
+    if (!key) return;
+    busy = true;
+    await printPrompt(cmd, !typed);
+    const fn = CMDS[key];
+    if (fn) { await fn(); }
+    else {
+      el("line err", `command not found: ${esc(key)} — try \`help\``);
+    }
+    busy = false;
+    scrollEnd();
+  }
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && input.value.trim()) {
+      const v = input.value;
+      input.value = "";
+      run(v, false);
+    }
+  });
+
+  /* ─────────── boot sequence ─────────── */
+  async function boot() {
+    const bootLines = [
+      "[ ok ] aagman.agent v2.0 — booting…",
+      "[ ok ] loading core_memory .............. done",
+      "[ ok ] mounting /skills /projects /goals . done",
+      "[ ok ] personality: curious | builder | slightly caffeinated",
+      "[ ok ] all systems nominal. handing over control.",
+    ];
+    for (const l of bootLines) {
+      el("line sys", esc(l));
+      await sleep(230);
+      scrollEnd();
+    }
+    await sleep(350);
+    el("line", `<br>Hi — I'm the agent that runs <span class="hl">Aagman Suri</span>'s portfolio. I know what he feels, what he wants, and what he can do. Ask me anything below, or click a command:`);
+    chips();
+    await sleep(500);
+    await run("whoami", true);
+    await sleep(300);
+    el("line sys", "<br>› your turn. try `feelings`, `goals` or `projects` — or type below.");
+    chips();
+    input.focus({ preventScroll: true });
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
